@@ -77,7 +77,10 @@ export const storefrontTranslations = {
       zoomIn: 'Zoom in',
       zoomOut: 'Zoom out',
       zoomReset: 'Reset',
-      zoomInspectHint: 'Scroll or pinch to zoom · drag to pan · click a spot for detail'
+      zoomInspectHint: 'Scroll or pinch to zoom · drag to pan · click a spot for detail',
+      exportPermitTitle: 'Export documentation',
+      exportPermitBody:
+        'This antique carpet is accompanied by an official export permit issued by the relevant Georgian government authority, authorizing its legal export from Georgia.'
     },
     cart: {
       title: 'Shopping Cart',
@@ -405,7 +408,10 @@ export const storefrontTranslations = {
       zoomIn: 'გადიდება',
       zoomOut: 'დაპატარავება',
       zoomReset: 'გადატვირთვა',
-      zoomInspectHint: 'ზუმი სქროლით ან pinch-ით · გადაადგილება drag-ით · დეტალისთვის დააკლიკეთ'
+      zoomInspectHint: 'ზუმი სქროლით ან pinch-ით · გადაადგილება drag-ით · დეტალისთვის დააკლიკეთ',
+      exportPermitTitle: 'ექსპორტის დოკუმენტაცია',
+      exportPermitBody:
+        'ამ ანტიკურ ხალიჩას თან ახლავს საქართველოს შესაბამისი სახელმწიფო ორგანოს მიერ გაცემული ოფიციალური ექსპორტის ნებართვა, რომელიც ადასტურებს მისი საქართველოდან კანონიერ გატანას.'
     },
     cart: {
       title: 'საყიდლების კალათა',

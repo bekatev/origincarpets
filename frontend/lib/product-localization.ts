@@ -69,6 +69,11 @@ const ATTRIBUTE_TRANSLATIONS: Record<string, Record<string, string>> = {
   }
 };
 
+/** Raw English age from API (`Antique handmade` / legacy `Antic handmade`). */
+export function isAntiqueAge(age?: string | null): boolean {
+  return /^antiq?ue?\s+handmade$/i.test((age ?? '').trim());
+}
+
 /** Country and region name parts used in `origin` ("Country - Region"). */
 const ORIGIN_PART_TRANSLATIONS: Record<string, string> = {
   // Countries

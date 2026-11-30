@@ -5,7 +5,7 @@ import { AddToCartButton } from '@/components/cart/add-to-cart-button';
 import { ProductPrice } from '@/components/products/product-price';
 import { SoldOutNotice } from '@/components/products/sold-out-notice';
 import { useI18n } from '@/components/providers/i18n-provider';
-import { localizeProduct } from '@/lib/product-localization';
+import { isAntiqueAge, localizeProduct } from '@/lib/product-localization';
 import type { ProductItem } from '@/lib/products';
 import { saleDiscountPercent } from '@/lib/product-badges';
 import { PURCHASE_ENABLED } from '@/lib/storefront';
@@ -110,6 +110,13 @@ export function ProductDetailView({ product }: { product: ProductItem }) {
       <p className="whitespace-pre-line text-[15px] leading-8 text-[var(--oc-muted)]">
         {toPlainText(localized.description)}
       </p>
+
+      {isAntiqueAge(product.attributes.age) ? (
+        <div className="border-t border-[var(--oc-line)] pt-6">
+          <p className="oc-eyebrow">{d.exportPermitTitle}</p>
+          <p className="mt-2 text-sm leading-7 text-[var(--oc-muted)]">{d.exportPermitBody}</p>
+        </div>
+      ) : null}
 
       {!PURCHASE_ENABLED ? (
         <p className="text-sm text-[var(--oc-muted)]">{dict.storefront.deliveryComingSoonBody}</p>
