@@ -107,16 +107,18 @@ export function ProductDetailView({ product }: { product: ProductItem }) {
         </div>
       </dl>
 
+      {isAntiqueAge(product.attributes.age) ? (
+        <aside className="border border-[var(--oc-line)] bg-[var(--oc-bg-soft,var(--oc-bg))] px-5 py-4">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--oc-ink)]">
+            {d.exportPermitTitle}
+          </p>
+          <p className="mt-2 text-sm leading-7 text-[var(--oc-muted)]">{d.exportPermitBody}</p>
+        </aside>
+      ) : null}
+
       <p className="whitespace-pre-line text-[15px] leading-8 text-[var(--oc-muted)]">
         {toPlainText(localized.description)}
       </p>
-
-      {isAntiqueAge(product.attributes.age) ? (
-        <div className="border-t border-[var(--oc-line)] pt-6">
-          <p className="oc-eyebrow">{d.exportPermitTitle}</p>
-          <p className="mt-2 text-sm leading-7 text-[var(--oc-muted)]">{d.exportPermitBody}</p>
-        </div>
-      ) : null}
 
       {!PURCHASE_ENABLED ? (
         <p className="text-sm text-[var(--oc-muted)]">{dict.storefront.deliveryComingSoonBody}</p>
