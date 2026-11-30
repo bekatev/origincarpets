@@ -1242,7 +1242,7 @@ function ProductsTab({
               <select className="oc-input" value={productForm.categoryId} onChange={(e) => setProductForm((p) => ({ ...p, categoryId: e.target.value }))} required>
                 <option value="">{a.products.selectCategory}</option>
                 {categories
-                  .filter((c) => c.slug !== 'sale')
+                  .filter((c) => c.slug !== 'sale' && c.slug !== 'antique')
                   .map((c) => (
                   <option key={c.id} value={c.id}>{c.name}</option>
                 ))}
@@ -1521,7 +1521,7 @@ function ProductsTab({
             <select className="oc-input" value={filterCategory} onChange={(e) => setFilterCategory(e.target.value)}>
               <option value="">{a.products.filterCategory}: {a.products.filterAll}</option>
               {categories
-                .filter((c) => c.slug !== 'sale')
+                .filter((c) => c.slug !== 'sale' && c.slug !== 'antique')
                 .map((c) => (
                 <option key={c.id} value={c.id}>{c.name}</option>
               ))}

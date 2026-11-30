@@ -39,6 +39,8 @@ const ATTRIBUTE_TRANSLATIONS: Record<string, Record<string, string>> = {
     'Red/Blue': 'წითელი/ლურჯი'
   },
   category: {
+    ANTIQUE: 'ანტიკური',
+    Antique: 'ანტიკური',
     CARPET: 'ხალიჩა',
     Carpet: 'ხალიჩა',
     KILIM: 'ფარდაგი',

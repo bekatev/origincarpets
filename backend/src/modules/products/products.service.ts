@@ -519,15 +519,26 @@ export class ProductsService {
 
     // Filters accept comma-separated values (multi-select checkboxes on the storefront).
     // decoration absorbs legacy mafrash + saddlebag slugs so old links still work.
+    // antique is a virtual browse category — products keep their weave type; we filter by age.
     const CATEGORY_SLUG_ALIASES: Record<string, string[]> = {
       decoration: ['decoration', 'mafrash', 'saddlebag'],
       mafrash: ['decoration', 'mafrash', 'saddlebag'],
       saddlebag: ['decoration', 'mafrash', 'saddlebag']
     };
+    const requestedCategories = splitFilterValues(query.category).filter((slug) => slug !== 'sale');
+    const antiqueRequested = requestedCategories.some((slug) => slug === 'antique');
+    if (antiqueRequested) {
+      and.push({
+        OR: [
+          { metadata: { path: ['period', 'ageTitle'], equals: 'Antique handmade' } },
+          { metadata: { path: ['period', 'ageTitle'], equals: 'Antic handmade' } }
+        ]
+      });
+    }
     const categories = [
       ...new Set(
-        splitFilterValues(query.category)
-          .filter((slug) => slug !== 'sale')
+        requestedCategories
+          .filter((slug) => slug !== 'antique')
           .flatMap((slug) => CATEGORY_SLUG_ALIASES[slug] ?? [slug])
       )
     ];

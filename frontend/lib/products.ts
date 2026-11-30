@@ -181,10 +181,11 @@ export async function fetchProducts(filters: ProductListFilters): Promise<Produc
 }
 
 export async function fetchCategories(): Promise<ProductCategory[]> {
+  // Keep API sortOrder (Antique first, then weave types) — do not re-sort A–Z.
   return (
-    (await apiFetch<ProductCategory[]>('/products/categories'))
-      ?.filter((category) => category.slug !== 'sale')
-      .sort((a, b) => a.name.localeCompare(b.name)) ?? []
+    (await apiFetch<ProductCategory[]>('/products/categories'))?.filter(
+      (category) => category.slug !== 'sale'
+    ) ?? []
   );
 }
 

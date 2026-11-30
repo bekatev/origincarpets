@@ -10,6 +10,7 @@ export const footerTranslations = {
     },
     carpets: 'Carpets',
     carpetTypes: {
+      antique: 'Antique',
       carpet: 'Carpet',
       kilim: 'Kilim',
       soumak: 'Soumak',
@@ -46,6 +47,7 @@ export const footerTranslations = {
     },
     carpets: 'ხალიჩები',
     carpetTypes: {
+      antique: 'ანტიკური',
       carpet: 'ხალიჩა',
       kilim: 'ფარდაგი',
       soumak: 'სუმახი',
@@ -79,8 +81,9 @@ export const FOOTER_SOCIAL = {
     'https://www.instagram.com/explore/locations/717260098461829/caucasian-and-oriental-carpets-gallery-tbilisi/'
 } as const;
 
-/** Chronology: carpet → kilim → soumak → zili → djidjim → decoration */
+/** Chronology: antique → carpet → kilim → soumak → zili → djidjim → decoration */
 export const FOOTER_CARPET_SLUGS = {
+  antique: 'antique',
   carpet: 'carpet',
   kilim: 'kilim',
   soumak: 'soumak',

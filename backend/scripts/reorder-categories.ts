@@ -9,8 +9,9 @@ const { PrismaClient } = require('@prisma/client');
 
 const prisma = new PrismaClient();
 
-/** Public chronology: ხალიჩა, ფარდაგი, სუმახი, ზილი, ჯეჯიმი, დეკორაცია */
+/** Public chronology: ანტიკური (browse) → ხალიჩა → … → დეკორაცია */
 const CHRONOLOGY = [
+  { slug: 'antique', name: 'Antique', sortOrder: 5 },
   { slug: 'carpet', name: 'Carpet', sortOrder: 10 },
   { slug: 'kilim', name: 'Kilim', sortOrder: 20 },
   { slug: 'soumak', name: 'Soumak', sortOrder: 30 },
