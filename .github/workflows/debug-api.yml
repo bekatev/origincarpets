@@ -1,0 +1,39 @@
+name: Debug production API
+
+on:
+  workflow_dispatch:
+
+jobs:
+  debug:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      DROPLET_HOST: ${{ secrets.DROPLET_HOST }}
+      DROPLET_USER: ${{ secrets.DROPLET_USER }}
+    steps:
+      - name: Prepare SSH key
+        env:
+          DROPLET_SSH_KEY: ${{ secrets.DROPLET_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.ssh
+          printf '%s\n' "$DROPLET_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+
+      - name: Dump app health and recent logs
+        run: |
+          set -euo pipefail
+          SSH_OPTS="-i ~/.ssh/deploy_key -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
+          ssh $SSH_OPTS "${DROPLET_USER}@${DROPLET_HOST}" 'bash -s' <<'REMOTE'
+          set -euo pipefail
+          echo "==> disk"
+          df -h / | head -2
+          echo "==> containers"
+          docker ps --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}' || true
+          echo "==> curl localhost:4000"
+          curl -sS -m 5 -w '\nhttp:%{http_code}\n' http://127.0.0.1:4000/api/products/categories || true
+          echo "==> curl localhost:4000 products"
+          curl -sS -m 5 -w '\nhttp:%{http_code}\n' 'http://127.0.0.1:4000/api/products?limit=1' || true
+          echo "==> recent container logs"
+          docker logs --tail 120 origincarpets-app 2>&1 || true
+          REMOTE
