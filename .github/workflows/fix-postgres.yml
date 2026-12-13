@@ -1,0 +1,74 @@
+name: Fix postgres and API
+
+on:
+  workflow_dispatch:
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DROPLET_HOST: ${{ secrets.DROPLET_HOST }}
+      DROPLET_USER: ${{ secrets.DROPLET_USER }}
+    steps:
+      - name: Prepare SSH key
+        env:
+          DROPLET_SSH_KEY: ${{ secrets.DROPLET_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.ssh
+          printf '%s\n' "$DROPLET_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+
+      - name: Restart Postgres and verify API
+        run: |
+          set -euo pipefail
+          SSH_OPTS="-i ~/.ssh/deploy_key -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
+          ssh $SSH_OPTS "${DROPLET_USER}@${DROPLET_HOST}" 'bash -s' <<'REMOTE'
+          set -euo pipefail
+          echo "==> disk"
+          df -h /
+
+          echo "==> postgres service"
+          systemctl is-active postgresql || systemctl is-active postgresql@* || true
+          systemctl status postgresql --no-pager -l 2>&1 | head -40 || true
+          # Common unit names
+          for u in postgresql postgresql@16-main postgresql@15-main postgresql@14-main; do
+            if systemctl list-unit-files | grep -q "^${u}"; then
+              echo "restarting $u"
+              systemctl restart "$u" || true
+            fi
+          done
+          # Fallback: any postgres service
+          systemctl list-units --type=service --all 'postgresql*' --no-pager || true
+          systemctl restart postgresql 2>/dev/null || true
+          sleep 3
+
+          echo "==> pg isready"
+          sudo -u postgres pg_isready 2>&1 || pg_isready 2>&1 || true
+
+          echo "==> backend env keys (names only)"
+          if [ -f /opt/carp/backend/.env ]; then
+            cut -d= -f1 /opt/carp/backend/.env | sed '/^$/d;/^#/d' | head -40
+            # Detect truncated/corrupt file from ENOSPC write
+            wc -c /opt/carp/backend/.env /opt/carp/.env /opt/carp/.env.ads 2>/dev/null || true
+            grep -E '^(DATABASE_URL|JWT_SECRET)=' /opt/carp/backend/.env >/dev/null && echo 'DATABASE_URL+JWT present' || echo 'MISSING critical keys in backend/.env'
+          else
+            echo 'MISSING /opt/carp/backend/.env'
+          fi
+
+          echo "==> root .env keys"
+          if [ -f /opt/carp/.env ]; then cut -d= -f1 /opt/carp/.env | head -20; wc -c /opt/carp/.env; fi
+
+          echo "==> restart app container"
+          cd /opt/carp
+          docker-compose -f docker-compose.prod.yml up -d --force-recreate --no-build
+          sleep 10
+
+          echo "==> app logs"
+          docker logs --tail 60 origincarpets-app 2>&1 || true
+
+          echo "==> API"
+          curl -sS -m 10 -w '\ncat:%{http_code}\n' http://127.0.0.1:4000/api/products/categories | tail -5
+          curl -sS -m 10 -o /dev/null -w 'prod:%{http_code}\n' 'http://127.0.0.1:4000/api/products?limit=1'
+          REMOTE
