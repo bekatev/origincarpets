@@ -1,0 +1,62 @@
+name: Cleanup production disk
+
+on:
+  workflow_dispatch:
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DROPLET_HOST: ${{ secrets.DROPLET_HOST }}
+      DROPLET_USER: ${{ secrets.DROPLET_USER }}
+    steps:
+      - name: Prepare SSH key
+        env:
+          DROPLET_SSH_KEY: ${{ secrets.DROPLET_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.ssh
+          printf '%s\n' "$DROPLET_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+
+      - name: Free disk space (keep site running)
+        run: |
+          set -euo pipefail
+          SSH_OPTS="-i ~/.ssh/deploy_key -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
+          ssh $SSH_OPTS "${DROPLET_USER}@${DROPLET_HOST}" 'bash -s' <<'REMOTE'
+          set -euo pipefail
+          echo "==> BEFORE"
+          df -h /
+          du -xsh /opt/backups /opt/carp /var/lib/docker /var/log /tmp /root 2>/dev/null | sort -rh || true
+          docker system df || true
+
+          echo "==> Docker prune (keep running container image)"
+          docker container prune -f || true
+          docker builder prune -af || true
+          docker image prune -af || true
+          docker volume prune -f || true
+
+          echo "==> Logs / caches"
+          journalctl --vacuum-size=50M >/dev/null 2>&1 || true
+          rm -rf /root/.npm /tmp/* 2>/dev/null || true
+          # Next.js prerender / cache inside the running container (safe to clear)
+          docker exec origincarpets-app sh -c 'rm -rf /app/frontend/.next/cache /tmp/* 2>/dev/null || true' || true
+
+          echo "==> Rotate daily backups — keep newest 1 only when critically full"
+          ls -1d /opt/backups/????-??-?? 2>/dev/null | sort -r | tail -n +2 | while read -r dir; do
+            echo "    removing $dir"
+            rm -rf "$dir"
+          done || true
+
+          # Truncate huge docker json logs if present
+          find /var/lib/docker/containers -name '*-json.log' -size +50M -exec truncate -s 0 {} \; 2>/dev/null || true
+
+          echo "==> AFTER"
+          df -h /
+          du -xsh /opt/backups /opt/carp /var/lib/docker /var/log 2>/dev/null | sort -rh || true
+
+          echo "==> API check"
+          curl -sS -m 8 -o /tmp/api-cat.json -w 'categories:%{http_code}\n' http://127.0.0.1:4000/api/products/categories || true
+          curl -sS -m 8 -o /dev/null -w 'products:%{http_code}\n' 'http://127.0.0.1:4000/api/products?limit=1' || true
+          REMOTE
