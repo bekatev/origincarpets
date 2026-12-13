@@ -42,14 +42,23 @@ jobs:
             exit 0
           fi
           SSH_OPTS="-i ~/.ssh/deploy_key -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
-          # Build-time values: docker-compose reads /opt/carp/.env for ${VAR} build args.
+          # Free a little space first — a full disk used to truncate these writes and break the API.
+          ssh $SSH_OPTS "${DROPLET_USER}@${DROPLET_HOST}" 'bash -s' <<'REMOTE'
+          set -euo pipefail
+          docker builder prune -af >/dev/null 2>&1 || true
+          docker image prune -f >/dev/null 2>&1 || true
+          avail_kb=$(df / | awk 'NR==2 {print $4}')
+          if [ "$avail_kb" -lt 2000000 ]; then
+            ls -1d /opt/backups/????-??-?? 2>/dev/null | sort -r | tail -n +2 | while read -r dir; do rm -rf "$dir"; done || true
+          fi
+          REMOTE
+          # Atomic writes so ENOSPC cannot leave empty/corrupt env files.
           printf 'NEXT_PUBLIC_META_PIXEL_ID=%s\nNEXT_PUBLIC_GA_MEASUREMENT_ID=%s\nNEXT_PUBLIC_GOOGLE_ADS_ID=%s\nNEXT_PUBLIC_GOOGLE_ADS_PURCHASE_LABEL=%s\n' \
             "$META_PIXEL_ID" "$GA_MEASUREMENT_ID" "$GOOGLE_ADS_ID" "$GOOGLE_ADS_PURCHASE_LABEL" \
-            | ssh $SSH_OPTS "${DROPLET_USER}@${DROPLET_HOST}" 'umask 077 && cat > /opt/carp/.env'
-          # Runtime values: loaded into the container via env_file (server-side Meta Conversions API).
+            | ssh $SSH_OPTS "${DROPLET_USER}@${DROPLET_HOST}" 'umask 077 && cat > /opt/carp/.env.tmp && mv /opt/carp/.env.tmp /opt/carp/.env'
           printf 'NEXT_PUBLIC_META_PIXEL_ID=%s\nMETA_CAPI_ACCESS_TOKEN=%s\nMETA_CAPI_TEST_EVENT_CODE=%s\n' \
             "$META_PIXEL_ID" "$META_CAPI_ACCESS_TOKEN" "$META_CAPI_TEST_EVENT_CODE" \
-            | ssh $SSH_OPTS "${DROPLET_USER}@${DROPLET_HOST}" 'umask 077 && cat > /opt/carp/.env.ads'
+            | ssh $SSH_OPTS "${DROPLET_USER}@${DROPLET_HOST}" 'umask 077 && cat > /opt/carp/.env.ads.tmp && mv /opt/carp/.env.ads.tmp /opt/carp/.env.ads'
           echo "Ad tracking env files written"
 
       - name: Deploy on droplet (build while site stays up)
