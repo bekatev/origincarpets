@@ -1,0 +1,76 @@
+name: Restart production app
+
+on:
+  workflow_dispatch:
+
+jobs:
+  restart:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DROPLET_HOST: ${{ secrets.DROPLET_HOST }}
+      DROPLET_USER: ${{ secrets.DROPLET_USER }}
+    steps:
+      - name: Prepare SSH key
+        env:
+          DROPLET_SSH_KEY: ${{ secrets.DROPLET_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.ssh
+          printf '%s\n' "$DROPLET_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+
+      - name: Inspect, free space if needed, restart compose
+        run: |
+          set -euo pipefail
+          SSH_OPTS="-i ~/.ssh/deploy_key -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
+          ssh $SSH_OPTS "${DROPLET_USER}@${DROPLET_HOST}" 'bash -s' <<'REMOTE'
+          set -euo pipefail
+          echo "==> disk $(df -h / | awk 'NR==2{print $4}') free"
+          echo "==> containers"
+          docker ps -a --format 'table {{.Names}}\t{{.Status}}\t{{.Image}}' || true
+          echo "==> recent logs"
+          docker logs --tail 80 origincarpets-app 2>&1 || true
+
+          echo "==> light prune"
+          docker container prune -f >/dev/null 2>&1 || true
+          docker builder prune -af >/dev/null 2>&1 || true
+          docker image prune -f >/dev/null 2>&1 || true
+
+          cd /opt/carp
+          git fetch origin main
+          git reset --hard origin/main
+          # Ensure env files exist
+          touch .env.ads
+          # Prefer recreate from existing image first (fast recovery)
+          if docker image inspect carp_carp:latest >/dev/null 2>&1; then
+            echo "==> recreate from existing image"
+            docker-compose -f docker-compose.prod.yml up -d --force-recreate --no-build || true
+            sleep 5
+            code=$(curl -sS -m 8 -o /dev/null -w '%{http_code}' http://127.0.0.1:4000/api/products/categories || echo fail)
+            echo "categories after recreate: $code"
+            if [ "$code" = "200" ]; then
+              echo "==> recovered without rebuild"
+              df -h /
+              exit 0
+            fi
+          fi
+
+          echo "==> rebuild (disk cleanup first)"
+          docker builder prune -af >/dev/null 2>&1 || true
+          docker image prune -af >/dev/null 2>&1 || true
+          ls -1d /opt/backups/????-??-?? 2>/dev/null | sort -r | tail -n +2 | while read -r dir; do rm -rf "$dir"; done || true
+          echo "disk before build: $(df -h / | awk 'NR==2{print $4}') free"
+          export DOCKER_BUILDKIT=1
+          export COMPOSE_DOCKER_CLI_BUILD=1
+          # Load build-time pixel id if present
+          set -a
+          [ -f .env ] && . ./.env || true
+          set +a
+          docker-compose -f docker-compose.prod.yml build
+          docker-compose -f docker-compose.prod.yml up -d --force-recreate --no-build
+          sleep 8
+          curl -sS -m 10 -w '\ncategories:%{http_code}\n' http://127.0.0.1:4000/api/products/categories | tail -3
+          curl -sS -m 10 -o /dev/null -w 'products:%{http_code}\n' 'http://127.0.0.1:4000/api/products?limit=1'
+          df -h /
+          REMOTE
