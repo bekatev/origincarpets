@@ -23,7 +23,7 @@ export function parseMediaWidth(raw: string | undefined): MediaWidth | null {
 }
 
 function resizedPath(sourcePath: string, width: MediaWidth) {
-  return join(dirname(sourcePath), '.resized', `${sourcePath.split('/').pop()}.w${width}.webp`);
+  return join(dirname(sourcePath), 'resized', `${sourcePath.split('/').pop()}.w${width}.webp`);
 }
 
 async function withSharpSlot<T>(work: () => Promise<T>): Promise<T> {

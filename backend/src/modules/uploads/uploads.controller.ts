@@ -106,18 +106,18 @@ async function sendMediaFile(filename: string, res: Response, widthRaw?: string)
     const fullPath = resolvePath(join(dir, filename));
     if (!existsSync(fullPath)) continue;
 
-    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-
     const width = parseMediaWidth(widthRaw);
     if (width) {
       const resized = await ensureResizedWebp(fullPath, width);
       if (resized) {
         res.setHeader('Content-Type', 'image/webp');
-        if ('path' in resized) return res.sendFile(resized.path);
+        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        if ('path' in resized) return res.sendFile(resized.path, { dotfiles: 'allow' });
         return res.send(resized.buffer);
       }
     }
 
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
     return res.sendFile(fullPath);
   }
 
