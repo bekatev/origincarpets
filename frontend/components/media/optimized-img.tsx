@@ -27,7 +27,7 @@ function withMediaWidth(src: string, width: number) {
   if (!isProductMedia(src)) return src;
   const hashless = src.split('#')[0];
   const join = hashless.includes('?') ? '&' : '?';
-  return `${hashless}${join}w=${width}&v=2`;
+  return `${hashless}${join}w=${width}&v=3`;
 }
 
 function pickWidth(maxWidth?: number) {

@@ -79,9 +79,9 @@ export function ProductImageGallery({
             src={activeUrl}
             alt={`${title} — image ${activeIndex + 1} of ${urls.length}`}
             priority={activeIndex === 0}
-            maxWidth={1200}
+            maxWidth={640}
             quality={75}
-            sizes="(max-width: 768px) 100vw, 560px"
+            sizes="(max-width: 768px) 100vw, 420px"
             className="h-auto max-h-[70vh] w-full object-contain transition duration-500 ease-luxury group-hover:scale-[1.01]"
             draggable={false}
           />
@@ -517,7 +517,7 @@ function Lightbox({
                 {/* 1600px WebP — large enough to inspect weave, small enough to open quickly. */}
                 <img
                   key={url}
-                  src={url.includes('/api/media/file/') ? `${url.split('?')[0]}?w=1600&v=2` : url}
+                  src={url.includes('/api/media/file/') ? `${url.split('?')[0]}?w=960&v=3` : url}
                   alt={`${title} — image ${index + 1} of ${urls.length}`}
                   className={cn(
                     'max-h-[calc(100vh-4.5rem)] max-w-[min(100vw,1400px)] select-none object-contain',

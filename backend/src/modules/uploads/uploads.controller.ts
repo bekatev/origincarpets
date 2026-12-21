@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
   Param,
   Post,
   Query,
@@ -23,7 +24,7 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { resolveMediaSearchDirs, resolveUploadTarget } from '../../uploads-path';
-import { ensureResizedWebp, parseMediaWidth } from './media-resize';
+import { ensureResizedImage, parseMediaWidth, pickMediaFormat } from './media-resize';
 
 const ALLOWED_EXT = new Set(['.jpg', '.jpeg', '.png', '.webp']);
 const MAX_BYTES = 12 * 1024 * 1024;
@@ -97,7 +98,7 @@ async function persistImage(buffer: Buffer, filename: string, contentType?: stri
   };
 }
 
-async function sendMediaFile(filename: string, res: Response, widthRaw?: string) {
+async function sendMediaFile(filename: string, res: Response, widthRaw?: string, accept?: string) {
   if (!SAFE_NAME.test(filename) || filename.includes('..')) {
     return res.status(400).json({ message: 'Invalid filename' });
   }
@@ -108,9 +109,10 @@ async function sendMediaFile(filename: string, res: Response, widthRaw?: string)
 
     const width = parseMediaWidth(widthRaw);
     if (width) {
-      const resized = await ensureResizedWebp(fullPath, width);
+      const resized = await ensureResizedImage(fullPath, width, pickMediaFormat(accept));
       if (resized) {
-        res.setHeader('Content-Type', 'image/webp');
+        res.setHeader('Content-Type', resized.format === 'avif' ? 'image/avif' : 'image/webp');
+        res.setHeader('Vary', 'Accept');
         res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
         if ('path' in resized) return res.sendFile(resized.path, { dotfiles: 'allow' });
         return res.send(resized.buffer);
@@ -135,21 +137,23 @@ export class MediaController {
   serveEncoded(
     @Param('encodedName') encodedName: string,
     @Query('w') width: string | undefined,
+    @Headers('accept') accept: string | undefined,
     @Res() res: Response
   ) {
-    return sendMediaFile(decodeMediaFileName(encodedName), res, width);
+    return sendMediaFile(decodeMediaFileName(encodedName), res, width, accept);
   }
 
   @Get('download')
   serveQuery(
     @Query('f') fileName: string | undefined,
     @Query('w') width: string | undefined,
+    @Headers('accept') accept: string | undefined,
     @Res() res: Response
   ) {
     if (!fileName?.trim()) {
       return res.status(400).json({ message: 'Missing file' });
     }
-    return sendMediaFile(fileName.trim(), res, width);
+    return sendMediaFile(fileName.trim(), res, width, accept);
   }
 }
 

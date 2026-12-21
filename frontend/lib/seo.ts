@@ -31,7 +31,7 @@ export function absoluteImageUrl(url: string) {
   try {
     const parsed = new URL(resolved);
     if (parsed.pathname.startsWith('/api/media/file/') && !parsed.searchParams.has('w')) {
-      parsed.searchParams.set('w', '1600');
+      parsed.searchParams.set('w', '960');
       return parsed.toString();
     }
   } catch {
