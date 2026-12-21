@@ -27,8 +27,17 @@ export function absoluteUrl(path = '/') {
 /** Absolute URL for product/media images (legacy root files + /api/media). */
 export function absoluteImageUrl(url: string) {
   if (!url) return absoluteUrl(stockImages.og);
-  if (/^https?:\/\//i.test(url)) return url;
-  return absoluteUrl(url.startsWith('/') ? url : `/${url}`);
+  const resolved = /^https?:\/\//i.test(url) ? url : absoluteUrl(url.startsWith('/') ? url : `/${url}`);
+  try {
+    const parsed = new URL(resolved);
+    if (parsed.pathname.startsWith('/api/media/file/') && !parsed.searchParams.has('w')) {
+      parsed.searchParams.set('w', '1600');
+      return parsed.toString();
+    }
+  } catch {
+    return resolved;
+  }
+  return resolved;
 }
 
 export function stripQuery(path: string) {

@@ -23,6 +23,7 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { resolveMediaSearchDirs, resolveUploadTarget } from '../../uploads-path';
+import { ensureResizedWebp, parseMediaWidth } from './media-resize';
 
 const ALLOWED_EXT = new Set(['.jpg', '.jpeg', '.png', '.webp']);
 const MAX_BYTES = 12 * 1024 * 1024;
@@ -96,17 +97,28 @@ async function persistImage(buffer: Buffer, filename: string, contentType?: stri
   };
 }
 
-function sendMediaFile(filename: string, res: Response) {
+async function sendMediaFile(filename: string, res: Response, widthRaw?: string) {
   if (!SAFE_NAME.test(filename) || filename.includes('..')) {
     return res.status(400).json({ message: 'Invalid filename' });
   }
 
   for (const dir of resolveMediaSearchDirs()) {
     const fullPath = resolvePath(join(dir, filename));
-    if (existsSync(fullPath)) {
-      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-      return res.sendFile(fullPath);
+    if (!existsSync(fullPath)) continue;
+
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+
+    const width = parseMediaWidth(widthRaw);
+    if (width) {
+      const resized = await ensureResizedWebp(fullPath, width);
+      if (resized) {
+        res.setHeader('Content-Type', 'image/webp');
+        if ('path' in resized) return res.sendFile(resized.path);
+        return res.send(resized.buffer);
+      }
     }
+
+    return res.sendFile(fullPath);
   }
 
   return res.status(404).json({ message: 'Image not found' });
@@ -120,16 +132,24 @@ function sendMediaFile(filename: string, res: Response) {
 @Controller('media')
 export class MediaController {
   @Get('file/:encodedName')
-  serveEncoded(@Param('encodedName') encodedName: string, @Res() res: Response) {
-    return sendMediaFile(decodeMediaFileName(encodedName), res);
+  serveEncoded(
+    @Param('encodedName') encodedName: string,
+    @Query('w') width: string | undefined,
+    @Res() res: Response
+  ) {
+    return sendMediaFile(decodeMediaFileName(encodedName), res, width);
   }
 
   @Get('download')
-  serveQuery(@Query('f') fileName: string | undefined, @Res() res: Response) {
+  serveQuery(
+    @Query('f') fileName: string | undefined,
+    @Query('w') width: string | undefined,
+    @Res() res: Response
+  ) {
     if (!fileName?.trim()) {
       return res.status(400).json({ message: 'Missing file' });
     }
-    return sendMediaFile(fileName.trim(), res);
+    return sendMediaFile(fileName.trim(), res, width);
   }
 }
 

@@ -514,10 +514,10 @@ function Lightbox({
                   willChange: 'transform'
                 }}
               >
-                {/* Full-resolution source — browser shows native pixels when zoomed. */}
+                {/* 1600px WebP — large enough to inspect weave, small enough to open quickly. */}
                 <img
                   key={url}
-                  src={url}
+                  src={url.includes('/api/media/file/') ? `${url.split('?')[0]}?w=1600` : url}
                   alt={`${title} — image ${index + 1} of ${urls.length}`}
                   className={cn(
                     'max-h-[calc(100vh-4.5rem)] max-w-[min(100vw,1400px)] select-none object-contain',
